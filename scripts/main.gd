@@ -2,6 +2,7 @@ extends Control
 ## 화면 전체를 코드로 구성: 홈 / 키우러 가기(목록) / 도감 / 키우기 화면 + 오버레이(전투·알림·관계도·가방)
 ## 나중에 씬으로 옮기거나 스프라이트로 바꿔도 로직 함수들은 그대로 쓰면 됨
 
+const Lang = preload("res://scripts/lang.gd")
 const FONT_PATH := "res://assets/fonts/main.ttf"  # 한글 폰트 넣을 위치 (웹에서 필수)
 ## 온글잎 박다현체 전용: ♤ ♧ 를 쓰면 고양이 얼굴이 나옴
 const CAT := "♤"
@@ -199,7 +200,7 @@ func _page_header(v: VBoxContainer, back_text: String, back_cb: Callable, title:
 	back.add_theme_font_size_override("font_size", _fs(24))
 	_quiet_button(back)
 	header.add_child(back)
-	var t := _label(title, 38)
+	var t := _label(title, 38 if GameData.is_ko() or not _too_wide(title, _fs(38)) else 32)   # 번역판: 긴 제목은 작게 해서 한 줄로
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(t)
 	var spacer := Control.new()
@@ -253,6 +254,22 @@ func _show_home() -> void:
 	var top_row := HBoxContainer.new()
 	top_row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(top_row)
+	# 후원 · 버그 제보: 주소(lang.gd)가 비어 있으면 그 버튼은 안 나와요
+	for link in [["♥ 후원하기", Lang.SUPPORT_URL, Color("c4553d")], ["버그 제보", Lang.REPORT_URL, SUB_COLOR]]:
+		if link[1] == "":
+			continue
+		var link_btn := _button(tr(link[0]), _open_link.bind(link[1]))
+		link_btn.custom_minimum_size = Vector2(0, 40)
+		link_btn.add_theme_font_size_override("font_size", _fs(22))
+		for key in ["normal", "hover", "pressed"]:
+			link_btn.add_theme_stylebox_override(key, StyleBoxEmpty.new())
+		for key in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
+			link_btn.add_theme_color_override(key, link[2])
+		top_row.add_child(link_btn)
+	top_row.add_theme_constant_override("separation", 24)
+	var gap := Control.new()
+	gap.size_flags_horizontal = SIZE_EXPAND_FILL
+	top_row.add_child(gap)
 	# 초기화: 되돌릴 수 없는 기능이라 버튼 대신 연한 글씨로 (누르면 확인창이 한 번 더 뜸)
 	var reset := _button(tr("초기화"), _ask_reset)
 	reset.custom_minimum_size = Vector2(96, 40)
@@ -264,6 +281,10 @@ func _show_home() -> void:
 	for key in ["font_hover_color", "font_pressed_color"]:
 		reset.add_theme_color_override(key, TEXT_COLOR)
 	top_row.add_child(reset)
+	# 제목이 맨 위에 붙어 보이지 않게 아래로 내림
+	var title_gap := Control.new()
+	title_gap.custom_minimum_size = Vector2(0, 70)
+	v.add_child(title_gap)
 	v.add_child(_label(tr("%s 삼국지 멍냥이 키우기 %s") % [_t(CAT), _t(CAT2)], 34))
 
 	var ticket_row := HBoxContainer.new()
@@ -334,15 +355,22 @@ func _show_home() -> void:
 	story.size_flags_horizontal = SIZE_EXPAND_FILL
 	_quiet_button(story)
 	row.add_child(story)
-	for b in [gacha, dex, cam, story]:   # 4개라 글씨·아이콘 조금 작게
+	for b in [gacha, dex, cam, story]:   # 4개라 글씨·아이콘 조금 작게 (세 언어판 모두 같은 높이)
 		b.add_theme_font_size_override("font_size", _fs(28))
 		b.add_theme_constant_override("icon_max_width", 48)
 		b.add_theme_constant_override("h_separation", 6)
-		if not GameData.is_ko():   # 번역판은 글씨가 길어서 아이콘을 글씨 위로 올림
-			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		if not GameData.is_ko():   # 번역판: 아이콘을 글씨 위 가운데로. 위아래 여백을 줄여 한국어판과 같은 높이(110) 유지
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			b.add_theme_font_size_override("font_size", _fs(24))
 			b.add_theme_constant_override("icon_max_width", 40)
+			for key in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:   # 높이는 여백이 가장 큰 상태를 따라가서 모두 맞춤
+				var sb: StyleBox = b.get_theme_stylebox(key).duplicate()
+				sb.content_margin_left = 4
+				sb.content_margin_right = 4
+				sb.content_margin_top = 10
+				sb.content_margin_bottom = 2
+				b.add_theme_stylebox_override(key, sb)
 	var go := _button(tr("키우러 가기"), _show_roster)
 	go.custom_minimum_size = Vector2(0, 120)
 	go.add_theme_font_size_override("font_size", _fs(38))
@@ -447,6 +475,8 @@ func _page_card(kind: String, dog_id: String) -> Button:
 	var dog: Dictionary = GameData.DOGS[dog_id]
 	if kind == "roster":
 		var st: int = GameState.stage_of(dog_id)
+		if not GameData.is_ko():
+			return _roster_card_small_stage(dog_id, st)
 		return _dog_card(dog_id, PuppyView.STAGE_FORM[st], "%s\n%s" % [tr(dog["name"]), GameData.stage_name(st, dog_id)],
 			_show_raise.bind(dog_id))
 	if GameState.owns(dog_id):
@@ -684,6 +714,21 @@ func _dog_card(dog_id: String, form: int, text: String, cb: Callable) -> Button:
 	return b
 
 
+## 번역판 키우기 목록 카드: 단계 이름이 길어서(おとなニャンコ 등) 이름 아래에 작은 글씨로 따로 넣음
+func _roster_card_small_stage(dog_id: String, st: int) -> Button:
+	var b := _dog_card(dog_id, PuppyView.STAGE_FORM[st], "%s\n " % tr(GameData.DOGS[dog_id]["name"]), _show_raise.bind(dog_id))
+	var sub := _label(GameData.stage_name(st, dog_id), 20)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub.modulate.a = 0.75
+	sub.mouse_filter = MOUSE_FILTER_IGNORE
+	b.add_child(sub)
+	sub.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	sub.offset_top = -64
+	sub.offset_bottom = -28
+	return b
+
+
 ## 연한 바탕 + 색 테두리
 func _card_box(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 	var sb := _box(bg, 18)
@@ -793,6 +838,16 @@ func _ask_reset() -> void:
 	confirm_button.add_theme_stylebox_override("pressed", _box(red.darkened(0.15), 18))
 	confirm_button.show()
 	cancel_button.show()
+
+
+## 바깥 페이지(후원·버그 제보)를 새 탭으로 열기 (팝업이 막히면 같은 탭에서 이동. 게임은 저장돼 있음)
+func _open_link(url: String) -> void:
+	_log("링크 열기: " + url)
+	if OS.has_feature("web"):
+		GameState.save_now()
+		JavaScriptBridge.eval("var u = %s; if (!window.open(u, '_blank')) { location.href = u; }" % JSON.stringify(url), true)
+	else:
+		OS.shell_open(url)
 
 
 ## 진짜 처음으로: 저장 지우고 화면 상태도 싹 비움
@@ -1029,7 +1084,7 @@ func _photo_refresh() -> void:
 		# 모습 (누를 때마다 바뀜, 키운 단계까지만)
 		var reached: int = PuppyView.STAGE_FORM[GameState.stage_of(id)]
 		var form := clampi(int(_photo_form.get(id, reached)), 0, reached)
-		var fb := _button("%s ↔" % PhotoStageScript.FORM_NAMES[form] if reached > 0 else PhotoStageScript.FORM_NAMES[form],
+		var fb := _button("%s ↔" % tr(PhotoStageScript.FORM_NAMES[form]) if reached > 0 else PhotoStageScript.FORM_NAMES[form],
 			_on_photo_form.bind(id))
 		fb.custom_minimum_size = Vector2(86, 52)
 		fb.add_theme_font_size_override("font_size", _fs(16))
@@ -1289,7 +1344,7 @@ func _build_raise_screen() -> void:
 	stage_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	stage_row.add_theme_constant_override("separation", 10)
 	v.add_child(stage_row)
-	stage_label = _label("", 30)
+	stage_label = _label("", 30 if GameData.is_ko() else 24)   # 번역판은 단계 이름이 길어서 작게
 	stage_row.add_child(stage_label)
 	title_tag = HBoxContainer.new()   # 대전 칭호 (회색→동→은→금→다이아→무지개)
 	title_tag.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -3107,8 +3162,10 @@ func _rec_stories(head: VBoxContainer, list: VBoxContainer) -> void:
 		info.size_flags_horizontal = SIZE_EXPAND_FILL
 		info.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_child(info)
-		var tl := _label(title if seen else "???", 32)
+		var tl := _label(title if seen else "???", 32 if GameData.is_ko() else 28)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if not GameData.is_ko():   # 번역판: 제목이 길면 줄바꿈해서 오른쪽 버튼이 화면 밖으로 안 밀리게
+			tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if not seen:
 			tl.add_theme_color_override("font_color", SUB_COLOR)
 		info.add_child(tl)
@@ -3374,6 +3431,8 @@ func _sp_card(id: String) -> Control:
 	h.add_child(info)
 	var title := _label(tr(book["title"]) if seen else "???", 28)   # 제목은 끝까지 봐야 알 수 있음
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if not GameData.is_ko():   # 번역 제목이 길면 줄바꿈 (목록이 오른쪽으로 밀리지 않게)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(title)
 	var cond_text := _mask_names(str(book["cond"]), book["faces"])
 	if not seen and not _sp_after_ok(id):
@@ -4117,7 +4176,7 @@ func _mini_battle_page() -> void:
 	v.add_child(team)
 	for key in ["war", "strat"]:
 		var face := TextureRect.new()
-		face.custom_minimum_size = Vector2(190, 190)
+		face.custom_minimum_size = Vector2(190, 190) if GameData.is_ko() else Vector2(170, 140)   # 번역판: 글씨 줄이 높아서 손패가 화면 아래로 안 밀리게
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		team.add_child(face)
@@ -5132,6 +5191,36 @@ func _fit_button(b: Button) -> void:
 	if p is VBoxContainer or (b.size_flags_horizontal & Control.SIZE_EXPAND) != 0 or b.custom_minimum_size.x > 0:
 		b.clip_text = true
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.draw.connect(func() -> void: _shrink_button_text.call_deferred(b))   # 크기·글씨가 바뀔 때마다 다시 맞춤
+
+
+## 번역판: 버튼 글씨가 칸보다 길면 들어갈 때까지 글자 크기를 줄임 (그래도 넘치면 … 처리)
+const MIN_BUTTON_FONT := 12
+
+func _shrink_button_text(b: Button) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree() or b.size.x <= 0:
+		return
+	var key := "%s|%d" % [b.text, int(b.size.x)]
+	if b.get_meta("fit_key", "") == key:
+		return
+	b.set_meta("fit_key", key)
+	if not b.has_meta("fit_base"):
+		b.set_meta("fit_base", b.get_theme_font_size("font_size"))
+	var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
+	if b.icon and b.icon_alignment != HORIZONTAL_ALIGNMENT_CENTER:
+		var iw := b.icon.get_width()
+		var cap := b.get_theme_constant("icon_max_width")
+		room -= (mini(iw, cap) if cap > 0 else iw) + b.get_theme_constant("h_separation")
+	var f := b.get_theme_font("font")
+	var px: int = b.get_meta("fit_base")
+	while px > MIN_BUTTON_FONT:
+		var w := 0.0
+		for line in b.tr(b.text).split("\n"):
+			w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		if w <= room:
+			break
+		px -= 1
+	b.add_theme_font_size_override("font_size", px)
 
 
 ## 누르는 순간 보잉! 젤리처럼 찌그러졌다 튕기며 돌아옴
