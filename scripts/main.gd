@@ -423,6 +423,8 @@ func _faction_page(kind: String) -> void:
 		tab.custom_minimum_size = Vector2(0, 96)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tab.add_theme_font_size_override("font_size", _fs(24 if GameData.is_ko() else 18))
+		if not GameData.is_ko() and tr(GameData.FACTIONS[fid]["name"]).length() > 3:   # 번역판: 이름이 긴 탭(スペシャル)은 조금 넓게
+			tab.size_flags_stretch_ratio = 1.6
 		var col: Color = FACTION_COLORS[fid]
 		if fid == _tab_faction:
 			tab.add_theme_stylebox_override("normal", _box(col, 18))
@@ -1223,6 +1225,7 @@ func _show_gacha() -> void:
 	ticket_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ticket_row.add_child(ticket_icon)
 	_gacha_ticket_label = _label(tr("보유한 뽑기권  x%d") % _t(GameState.tickets), 34)
+	_hug_text(_gacha_ticket_label, 560)
 	ticket_row.add_child(_gacha_ticket_label)
 	_gacha_ticket_row = ticket_row
 
@@ -2902,7 +2905,7 @@ func _rec_groups(head: VBoxContainer, list: VBoxContainer) -> void:
 		if got:
 			top.add_child(_group_tag(tr(g["name"]), 32))
 		else:
-			top.add_child(_label(tr(g["name"]), 32))
+			top.add_child(_hug_text(_label(tr(g["name"]), 32), 500))
 		var cnt := _label("%d / %d" % [GameState.group_count(g), (g["members"] as Array).size()], 26)
 		cnt.add_theme_color_override("font_color", Color(0.3, 0.6, 0.36) if got else SUB_COLOR)
 		top.add_child(cnt)
@@ -3040,7 +3043,7 @@ func _rec_arts(head: VBoxContainer, list: VBoxContainer) -> void:
 		var fname := _label(str({"art_chohan": tr("초한"), "art_special": tr("군웅")}.get(il["id"], tr(GameData.FACTIONS[il["faction"]]["name"]))), 24)
 		fname.add_theme_color_override("font_color", SUB_COLOR)
 		top.add_child(fname)
-		top.add_child(_label(tr(il["name"]) if got else "???", 32))
+		top.add_child(_hug_text(_label(tr(il["name"]) if got else "???", 32), 440))
 		var cnt := 0
 		for m in il["members"]:
 			if _adult(m):
@@ -3144,6 +3147,8 @@ func _rec_stories(head: VBoxContainer, list: VBoxContainer) -> void:
 			title = tr(b["title"])
 			faces = b["faces"]
 			hint = tr("%s · 공훈패 %d") % [_t(_mask_names(str(b["cond"]), b["faces"])), _t(GameData.SPECIAL_STORY_COST)]
+			if not GameData.is_ko() and _story_seen(id):   # 번역판: 이미 연 이야기는 값(공훈패)을 빼서 짧게
+				hint = _mask_names(tr(str(b["cond"])), b["faces"])
 			if not _story_seen(id) and not _sp_after_ok(id):
 				hint = _sp_after_text(id)
 		else:
@@ -3156,7 +3161,7 @@ func _rec_stories(head: VBoxContainer, list: VBoxContainer) -> void:
 		var fbox := HBoxContainer.new()
 		fbox.add_theme_constant_override("separation", -22)
 		for f in faces:
-			fbox.add_child(_rec_face(f, 104 if faces.size() <= 2 else 86, not seen))
+			fbox.add_child(_rec_face(f, 88 if faces.size() <= 2 else 72, not seen))   # 제목이 한 줄에 들어가게 얼굴은 조금 작게
 		h.add_child(fbox)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -3164,12 +3169,12 @@ func _rec_stories(head: VBoxContainer, list: VBoxContainer) -> void:
 		h.add_child(info)
 		var tl := _label(title if seen else "???", 32 if GameData.is_ko() else 28)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if not GameData.is_ko():   # 번역판: 제목이 길면 줄바꿈해서 오른쪽 버튼이 화면 밖으로 안 밀리게
-			tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 제목이 길면 줄바꿈해서 오른쪽 버튼이 화면 밖으로 안 밀리게
 		if not seen:
 			tl.add_theme_color_override("font_color", SUB_COLOR)
 		info.add_child(tl)
-		var hl := _label((tr("스페셜 이야기 · ") if sp else tr("진영 이야기 · ")) + hint, 21)
+		var kind := tr("스페셜 이야기 · ") if sp else tr("진영 이야기 · ")
+		var hl := _label(kind + hint if GameData.is_ko() else hint, 21)   # 번역판: 줄이 어색하게 끊기지 않게 조건만
 		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hl.add_theme_color_override("font_color", SUB_COLOR)
@@ -3184,8 +3189,8 @@ func _rec_stories(head: VBoxContainer, list: VBoxContainer) -> void:
 ## _small_button 을 크게 (이야기 탭용)
 func _big_small(box: Control) -> Control:
 	var b := box.get_child(0) as Button
-	b.custom_minimum_size = Vector2(170, 84)
-	b.add_theme_font_size_override("font_size", _fs(28))
+	b.custom_minimum_size = Vector2(150 if GameData.is_ko() else 134, 84)
+	b.add_theme_font_size_override("font_size", _fs(24 if GameData.is_ko() else 20))
 	return box
 
 
@@ -3790,6 +3795,8 @@ func _mini_pick(stage_i: int) -> void:
 		t.custom_minimum_size = Vector2(0, 60)
 		t.size_flags_horizontal = SIZE_EXPAND_FILL
 		t.add_theme_font_size_override("font_size", _fs(22))
+		if not GameData.is_ko() and t.text.length() > 3:   # 번역판: 이름이 긴 탭(スペシャル)은 조금 넓게
+			t.size_flags_stretch_ratio = 1.9
 		fac_row.add_child(t)
 		_mini_tabs[fid] = t
 	_mini_list = _scroll_list(v)
@@ -4027,13 +4034,15 @@ func _mini_show_bonus() -> void:
 		if wish:
 			txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			txt.custom_minimum_size = Vector2(600, 0)
+		else:
+			_hug_text(txt, get_viewport_rect().size.x - 70.0 - (line.get_child(0) as Control).get_combined_minimum_size().x)
 		txt.add_theme_color_override("font_color", (r[1] as Color).darkened(0.12))
 		txt.add_theme_color_override("font_outline_color", Color(1, 1, 1))
 		txt.add_theme_constant_override("outline_size", 6)
 		line.add_child(txt)
 		# 뿅! (차례로)
 		line.modulate.a = 0.0
-		var tw := create_tween()
+		var tw := line.create_tween()   # 짝을 빨리 바꿔서 줄이 지워지면 같이 멈춤
 		tw.tween_interval(0.05 + 0.12 * i)
 		tw.tween_callback(func() -> void:
 			line.pivot_offset = line.size / 2
@@ -4703,7 +4712,7 @@ func _inline_row(parts: Array) -> Control:
 	row.mouse_filter = MOUSE_FILTER_IGNORE
 	for p in parts:
 		if p is String:
-			var l := _label(p, 26)
+			var l := _hug_text(_label(p, 26), 540)
 			l.mouse_filter = MOUSE_FILTER_IGNORE
 			row.add_child(l)
 		elif p is Control:
@@ -5045,10 +5054,56 @@ func _setup_theme() -> void:
 	theme = t
 
 
+## 넓은 화면(태블릿·PC): 버튼이 길어지면 그림이 왼쪽 끝에 혼자 떨어지므로, 글씨 바로 왼쪽에 붙여서 그림+글씨를 함께 가운데에 둠
+## (휴대폰 폭에서는 원래 모양 그대로)
+const NEAR_ICON_WIDTH := 800.0
+const ICON_COLOR_KEYS: Array[String] = ["icon_normal_color", "icon_hover_color", "icon_pressed_color",
+	"icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]
+
+
+func _near_icon_switch(b: Button) -> void:
+	var near: TextureRect = b.get_meta("near_icon")
+	var on := get_viewport_rect().size.x > NEAR_ICON_WIDTH and b.icon_alignment == HORIZONTAL_ALIGNMENT_LEFT and b.text != ""
+	if near.visible == on:
+		return
+	near.visible = on
+	for key in ICON_COLOR_KEYS:   # 원래 그림은 자리만 차지하고 안 보이게
+		if on:
+			b.add_theme_color_override(key, Color.TRANSPARENT)
+		else:
+			b.remove_theme_color_override(key)
+
+
+func _near_icon_place(b: Button) -> void:
+	var near: TextureRect = b.get_meta("near_icon")
+	if not near.visible or b.icon == null:
+		return
+	var sb := b.get_theme_stylebox("normal")
+	var side := minf(b.icon.get_width(), b.get_theme_constant("icon_max_width"))
+	var gap := float(b.get_theme_constant("h_separation"))
+	var text_w := b.get_theme_font("font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+	var left := sb.get_margin(SIDE_LEFT)
+	var room := b.size.x - left - sb.get_margin(SIDE_RIGHT)
+	near.size = Vector2(side, side)
+	near.position = Vector2(left + maxf(0.0, (room - side - gap - text_w) / 2.0), (b.size.y - side) / 2.0)
+	near.modulate.a = 0.4 if b.disabled else 1.0
+
+
 ## 버튼 글씨 옆 로우폴리 아이콘 (칼 / 두루마리 / 달님+구름 / 뽑기권 ...)
 func _set_button_icon(b: Button, id: String) -> void:
 	b.icon = FoodIcon.item_texture(id)
 	b.add_theme_constant_override("icon_max_width", 64)
+	if not b.has_meta("near_icon"):
+		var near := TextureRect.new()
+		near.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		near.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		near.mouse_filter = MOUSE_FILTER_IGNORE
+		near.hide()
+		b.add_child(near)
+		b.set_meta("near_icon", near)
+		b.resized.connect(_near_icon_switch.bind(b))
+		b.draw.connect(_near_icon_place.bind(b))
+	(b.get_meta("near_icon") as TextureRect).texture = b.icon
 	b.add_theme_constant_override("h_separation", 12)
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -5132,6 +5187,58 @@ func _label(text: String, font_size: int) -> Label:
 	if not GameData.is_ko() and _too_wide(text, _fs(font_size)):   # 번역판: 긴 글씨는 줄바꿈해서 화면 폭을 넘지 않게
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not GameData.is_ko():
+		l.draw.connect(func() -> void: _tidy_wrap.call_deferred(l))   # 크기·글씨가 바뀔 때마다 다시 맞춤
+	return l
+
+
+## 번역판(일본어·중국어): 줄바꿈할 때 마지막 줄에 한두 글자만 외톨이로 남으면, 글씨를 아주 조금 줄여서 윗줄에 다 들어가게 함
+func _tidy_wrap(l: Label) -> void:
+	if not is_instance_valid(l) or not l.is_inside_tree() or l.autowrap_mode == TextServer.AUTOWRAP_OFF or l.size.x < 40.0:
+		return
+	var key := "%s|%d" % [l.text, int(l.size.x)]
+	if l.get_meta("wrap_key", "") == key:
+		return
+	l.set_meta("wrap_key", key)
+	if not l.has_meta("wrap_base"):
+		l.set_meta("wrap_base", l.get_theme_font_size("font_size"))
+	var base: int = l.get_meta("wrap_base")
+	var best := base
+	for px in range(base, maxi(16, int(base * 0.82)) - 1, -1):
+		if not _has_orphan(l, px):
+			best = px
+			break
+	if best != l.get_theme_font_size("font_size"):
+		l.add_theme_font_size_override("font_size", best)
+
+
+func _has_orphan(l: Label, px: int) -> bool:
+	var f := l.get_theme_font("font")
+	for line in l.tr(l.text).split("\n"):
+		if line.length() < 4:
+			continue
+		var tp := TextParagraph.new()
+		tp.width = l.size.x
+		tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		tp.add_string(line, f, px)
+		var n := tp.get_line_count()
+		if n > 1:
+			var last := tp.get_line_range(n - 1)
+			if last.y - last.x <= 2:
+				return true
+	return false
+
+
+## 번역판: 가운데 정렬 줄에서 옆에 그림·꼬리표가 붙는 글씨. 칸을 글씨 폭만큼만 써서 옆 것이 화면 끝으로 밀리지 않게 함 (max_w 를 넘으면 줄바꿈)
+func _hug_text(l: Label, max_w: float) -> Label:
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return l
+	var w: float = get_theme_default_font().get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if w <= max_w:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	else:
+		l.custom_minimum_size.x = max_w
 	return l
 
 
